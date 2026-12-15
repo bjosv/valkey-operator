@@ -102,10 +102,12 @@ spec:
                               description: 'Pub/Sub channel patterns - maps to Valkey:
                                 &pattern'
                               items:
+                                maxLength: 1024
                                 pattern: ^[^\s]+$
                                 type: string
+                              maxItems: 128
                               type: array
-                              x-kubernetes-list-type: atomic
+                              x-kubernetes-list-type: set
                           type: object
                         commands:
                           description: Valkey command categories, commands, and subcommands
@@ -114,17 +116,21 @@ spec:
                             allow:
                               description: Allowed commands for this user
                               items:
+                                maxLength: 256
                                 pattern: ^(@[A-Za-z]+|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*(\|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*)?)$
                                 type: string
+                              maxItems: 1024
                               type: array
-                              x-kubernetes-list-type: atomic
+                              x-kubernetes-list-type: set
                             deny:
                               description: Denied commands for this user
                               items:
+                                maxLength: 256
                                 pattern: ^(@[A-Za-z]+|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*(\|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*)?)$
                                 type: string
+                              maxItems: 1024
                               type: array
-                              x-kubernetes-list-type: atomic
+                              x-kubernetes-list-type: set
                           type: object
                         keys:
                           description: Key restrictions
@@ -133,26 +139,32 @@ spec:
                               description: 'Keys restricted to read-only; maps to
                                 Valkey: %R~pattern'
                               items:
+                                maxLength: 1024
                                 pattern: ^[^\s]+$
                                 type: string
+                              maxItems: 128
                               type: array
-                              x-kubernetes-list-type: atomic
+                              x-kubernetes-list-type: set
                             readWrite:
                               description: 'Keys on which this user can read, and
                                 write; maps to Valkey: ~pattern'
                               items:
+                                maxLength: 1024
                                 pattern: ^[^\s]+$
                                 type: string
+                              maxItems: 128
                               type: array
-                              x-kubernetes-list-type: atomic
+                              x-kubernetes-list-type: set
                             writeOnly:
                               description: 'Keys restricted to write-only; maps to
                                 Valkey: %W~pattern'
                               items:
+                                maxLength: 1024
                                 pattern: ^[^\s]+$
                                 type: string
+                              maxItems: 128
                               type: array
-                              x-kubernetes-list-type: atomic
+                              x-kubernetes-list-type: set
                           type: object
                         name:
                           description: Username
@@ -179,13 +191,19 @@ spec:
                                     An array of keys inside the referencing Secret to find passwords; defaults to username
                                     Valkey supports multiple passwords per user for rotation
                                   items:
+                                    maxLength: 253
+                                    minLength: 1
+                                    pattern: ^[-._a-zA-Z0-9]+$
                                     type: string
+                                  maxItems: 8
                                   type: array
-                                  x-kubernetes-list-type: atomic
+                                  x-kubernetes-list-type: set
                                 name:
                                   description: |-
                                     Name of the Secret, in the cluster's namespace, that holds the passwords.
                                     Required for an enabled user that authenticates with Secret passwords.
+                                  maxLength: 253
+                                  minLength: 1
                                   type: string
                               type: object
                             type:
@@ -206,6 +224,7 @@ spec:
                         permissions:
                           description: Raw ACL for (additional) permissions. Appended
                             to anything generated.
+                          maxLength: 8192
                           pattern: ^[^\r\n]*\n?$
                           type: string
                         state:
@@ -229,6 +248,7 @@ spec:
                           && self.password.type in ['Any', 'Disabled']) || (has(self.password)
                           && has(self.password.secret) && has(self.password.secret.name)
                           && size(self.password.secret.name) > 0))
+                    maxItems: 256
                     type: array
                     x-kubernetes-list-map-keys:
                     - name
@@ -246,12 +266,13 @@ spec:
                 type: object
                 x-kubernetes-validations:
                 - message: 'spec.config must not set operator-owned keys: the operator
-                    sets these itself and a user value would be ignored or would break
-                    its connection to the nodes. See docs/valkeycluster.md for the
-                    full list'
+                    sets these itself, or reserves them because each node needs its
+                    own value. A user value would be ignored, would break its connection
+                    to the nodes, or would send clients to the wrong node. See docs/valkeycluster.md
+                    for the full list'
                   optionalOldSelf: true
                   rule: (oldSelf.hasValue() && oldSelf.value() == self) || (self.all(key,
-                    !(key.lowerAscii() in ['aclfile','cluster-allow-replica-migration','cluster-announce-hostname','cluster-announce-ip','cluster-config-file','cluster-enabled','cluster-preferred-endpoint-type','cluster-replica-validity-factor','cluster-slave-validity-factor','dir','masterauth','masteruser','port','primaryauth','primaryuser','protected-mode','shutdown-on-sigterm','tls-auth-clients','tls-auth-clients-user','tls-ca-cert-file','tls-cert-file','tls-cluster','tls-key-file','tls-port','tls-replication'])))
+                    !(key.lowerAscii() in ['aclfile','cluster-allow-replica-migration','cluster-announce-client-ipv4','cluster-announce-client-ipv6','cluster-announce-hostname','cluster-announce-ip','cluster-config-file','cluster-enabled','cluster-preferred-endpoint-type','cluster-replica-validity-factor','cluster-slave-validity-factor','dir','masterauth','masteruser','port','primaryauth','primaryuser','protected-mode','shutdown-on-sigterm','tls-auth-clients','tls-auth-clients-user','tls-ca-cert-file','tls-cert-file','tls-cluster','tls-key-file','tls-port','tls-replication'])))
                 - message: spec.config keys may contain only lowercase letters, digits,
                     '.', '_' and '-'. Valkey unquotes and trims keys, so quoted or
                     padded keys are rejected. The operator matches keys as written,
@@ -1840,8 +1861,11 @@ spec:
                   required:
                   - name
                   type: object
+                maxItems: 10
                 type: array
-                x-kubernetes-list-type: atomic
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
                 x-kubernetes-validations:
                 - message: container name 'server-init' is reserved for the operator-managed
                     init container
@@ -1856,7 +1880,9 @@ spec:
                     description: Additional cmdline arguments passed to exporter sidecar
                       container.
                     items:
+                      maxLength: 4096
                       type: string
+                    maxItems: 64
                     type: array
                     x-kubernetes-list-type: atomic
                   enabled:
@@ -1867,6 +1893,8 @@ spec:
                     type: boolean
                   image:
                     description: Override the default exporter image
+                    maxLength: 1024
+                    minLength: 1
                     type: string
                   resources:
                     description: Override resource requirements for the exporter container
@@ -2152,6 +2180,8 @@ spec:
                 type: object
               image:
                 description: Override the default Valkey image
+                maxLength: 1024
+                minLength: 1
                 type: string
               imagePullSecrets:
                 description: |-
@@ -2174,8 +2204,11 @@ spec:
                       type: string
                   type: object
                   x-kubernetes-map-type: atomic
+                maxItems: 16
                 type: array
-                x-kubernetes-list-type: atomic
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               networking:
                 description: |-
                   Networking groups how clients and peers reach cluster nodes (TLS,
@@ -2297,9 +2330,10 @@ spec:
                                   type: string
                               type: object
                               x-kubernetes-validations:
-                              - message: exactly one of secretName and configMapName
-                                  must be set
-                                rule: has(self.secretName) != has(self.configMapName)
+                              - message: exactly one of the fields in [secretName
+                                  configMapName] must be set
+                                rule: (has(self.secretName)?1:0)+(has(self.configMapName)?1:0)
+                                  == 1
                             maxItems: 16
                             type: array
                             x-kubernetes-list-type: atomic
@@ -2376,12 +2410,21 @@ spec:
                     anyOf:
                     - type: integer
                     - type: string
-                    description: Size is the requested PVC size.
+                    description: |-
+                      Size is the requested PVC size. It must be greater than zero.
+                      A size stored before this rule existed stays valid while unchanged.
                     pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                     x-kubernetes-int-or-string: true
+                    x-kubernetes-validations:
+                    - message: size must be greater than zero
+                      optionalOldSelf: true
+                      reason: FieldValueInvalid
+                      rule: (oldSelf.hasValue() && oldSelf.value() == self) || quantity(string(self)).compareTo(quantity('0'))
+                        > 0
                   storageClassName:
                     description: StorageClassName is the storage class to use for
                       the PVC.
+                    maxLength: 253
                     type: string
                 required:
                 - size
@@ -3889,6 +3932,7 @@ spec:
                     additionalProperties:
                       type: string
                     description: NodeSelector to apply to the pods
+                    maxProperties: 128
                     type: object
                   priorityClassName:
                     description: |-
@@ -3896,6 +3940,7 @@ spec:
                       every pod in the cluster, protecting them from eviction under resource
                       pressure. Pod priority is a scheduling concern (preemption, scheduling-queue
                       order), so it lives alongside the other placement fields.
+                    maxLength: 253
                     type: string
                   tolerations:
                     description: Tolerations to apply to the pods
@@ -3936,6 +3981,7 @@ spec:
                             If the operator is Exists, the value should be empty, otherwise just a regular string.
                           type: string
                       type: object
+                    maxItems: 100
                     type: array
                     x-kubernetes-list-type: atomic
                   topologySpreadConstraints:
@@ -4111,8 +4157,12 @@ spec:
                       - topologyKey
                       - whenUnsatisfiable
                       type: object
+                    maxItems: 16
                     type: array
-                    x-kubernetes-list-type: atomic
+                    x-kubernetes-list-map-keys:
+                    - topologyKey
+                    - whenUnsatisfiable
+                    x-kubernetes-list-type: map
                   zone:
                     description: |-
                       Zone groups scheduling constraints on the zone axis
@@ -4232,9 +4282,12 @@ spec:
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                 type: string
               shards:
-                description: The number of shards groups. Each shard group contains
-                  one primary and N replicas.
+                description: |-
+                  The number of shards groups. Each shard group contains one primary and N replicas.
+                  The maximum is 16384, the hash slot count. A shard with no slots is never
+                  Ready, and status.failback stores at most one entry per shard.
                 format: int32
+                maximum: 16384
                 minimum: 1
                 type: integer
               terminationGracePeriodSeconds:
@@ -4267,10 +4320,12 @@ spec:
                           description: 'Pub/Sub channel patterns - maps to Valkey:
                             &pattern'
                           items:
+                            maxLength: 1024
                             pattern: ^[^\s]+$
                             type: string
+                          maxItems: 128
                           type: array
-                          x-kubernetes-list-type: atomic
+                          x-kubernetes-list-type: set
                       type: object
                     commands:
                       description: Valkey command categories, commands, and subcommands
@@ -4279,17 +4334,21 @@ spec:
                         allow:
                           description: Allowed commands for this user
                           items:
+                            maxLength: 256
                             pattern: ^(@[A-Za-z]+|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*(\|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*)?)$
                             type: string
+                          maxItems: 1024
                           type: array
-                          x-kubernetes-list-type: atomic
+                          x-kubernetes-list-type: set
                         deny:
                           description: Denied commands for this user
                           items:
+                            maxLength: 256
                             pattern: ^(@[A-Za-z]+|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*(\|[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*(\.[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*)*)?)$
                             type: string
+                          maxItems: 1024
                           type: array
-                          x-kubernetes-list-type: atomic
+                          x-kubernetes-list-type: set
                       type: object
                     enabled:
                       default: true
@@ -4302,26 +4361,32 @@ spec:
                           description: 'Keys restricted to read-only; maps to Valkey:
                             %R~pattern'
                           items:
+                            maxLength: 1024
                             pattern: ^[^\s]+$
                             type: string
+                          maxItems: 128
                           type: array
-                          x-kubernetes-list-type: atomic
+                          x-kubernetes-list-type: set
                         readWrite:
                           description: 'Keys on which this user can read, and write;
                             maps to Valkey: ~pattern'
                           items:
+                            maxLength: 1024
                             pattern: ^[^\s]+$
                             type: string
+                          maxItems: 128
                           type: array
-                          x-kubernetes-list-type: atomic
+                          x-kubernetes-list-type: set
                         writeOnly:
                           description: 'Keys restricted to write-only; maps to Valkey:
                             %W~pattern'
                           items:
+                            maxLength: 1024
                             pattern: ^[^\s]+$
                             type: string
+                          maxItems: 128
                           type: array
-                          x-kubernetes-list-type: atomic
+                          x-kubernetes-list-type: set
                       type: object
                     name:
                       description: Username
@@ -4346,18 +4411,25 @@ spec:
                             An array of keys inside the referencing Secret to find passwords; defaults to username
                             Valkey supports multiple passwords per user for rotation
                           items:
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[-._a-zA-Z0-9]+$
                             type: string
+                          maxItems: 8
                           type: array
-                          x-kubernetes-list-type: atomic
+                          x-kubernetes-list-type: set
                         name:
                           description: |-
                             Name of the Secret, in the cluster's namespace, that holds the passwords.
                             Required for an enabled user that authenticates with Secret passwords.
+                          maxLength: 253
+                          minLength: 1
                           type: string
                       type: object
                     permissions:
                       description: Raw ACL for (additional) permissions. Appended
                         to anything generated.
+                      maxLength: 8192
                       pattern: ^[^\r\n]*\n?$
                       type: string
                     resetpass:
@@ -4442,10 +4514,22 @@ spec:
               message: persistence cannot be added after creation
               reason: FieldValueForbidden
               rule: has(oldSelf.persistence) || !has(self.persistence)
+            - fieldPath: .networking
+              message: 'networking.tls cannot be removed once set: create a new cluster
+                without TLS and move the data'
+              reason: FieldValueForbidden
+              rule: '!(has(oldSelf.networking) && has(oldSelf.networking.tls)) ||
+                (has(self.networking) && has(self.networking.tls))'
+            - fieldPath: .networking
+              message: 'networking.tls cannot be added after creation: create a new
+                cluster with TLS and move the data'
+              reason: FieldValueForbidden
+              rule: (has(oldSelf.networking) && has(oldSelf.networking.tls)) || !(has(self.networking)
+                && has(self.networking.tls))
             - fieldPath: .persistence.size
               message: persistence.size may only be expanded
               reason: FieldValueForbidden
-              rule: '!has(self.persistence) || !has(oldSelf.persistence) || quantity(self.persistence.size).compareTo(quantity(oldSelf.persistence.size))
+              rule: '!has(self.persistence) || !has(oldSelf.persistence) || quantity(string(self.persistence.size)).compareTo(quantity(string(oldSelf.persistence.size)))
                 >= 0'
             - fieldPath: .persistence.storageClassName
               message: persistence.storageClassName is immutable
@@ -4691,6 +4775,7 @@ spec:
                   - status
                   - type
                   type: object
+                maxItems: 32
                 type: array
                 x-kubernetes-list-map-keys:
                 - type
@@ -4699,6 +4784,8 @@ spec:
                 description: |-
                   Failback lists the shards whose primary is away from their node-index 0
                   member, with what the operator knows about failing them back.
+                  At most one entry per shard. The maximum is 16384, the hash slot count,
+                  because a shard with no slots is never Ready. spec.shards uses the same maximum.
                 items:
                   description: |-
                     ShardFailbackStatus tracks a shard whose primary is away from its
@@ -4731,6 +4818,7 @@ spec:
                   - cause
                   - shard
                   type: object
+                maxItems: 16384
                 type: array
                 x-kubernetes-list-map-keys:
                 - shard
@@ -4738,6 +4826,7 @@ spec:
               message:
                 description: Message provides human-readable details about the current
                   state.
+                maxLength: 32768
                 type: string
               readyShards:
                 default: 0
@@ -4748,6 +4837,7 @@ spec:
               reason:
                 description: Reason provides a brief machine-readable explanation
                   for the current state.
+                maxLength: 1024
                 type: string
               shards:
                 default: 0
